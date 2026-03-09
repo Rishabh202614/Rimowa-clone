@@ -1,0 +1,183 @@
+import React, { useEffect, useState } from "react";
+import ProductCard from "../components/ProductCard";
+
+const Discover = () => {
+  const [products, setProducts] = useState([]);
+  const [status, setStatus] = useState("idle");
+  const [activeFilter, setActiveFilter] = useState("all");
+  const [selectedProduct, setSelectedProduct] = useState(null);
+  const [selectedColor, setSelectedColor] = useState(0);
+  const [selectedSize, setSelectedSize] = useState("");
+
+  useEffect(() => {
+    const fetchProducts = async () => {
+      setStatus("loading");
+      try {
+        const response = await fetch("/api/products?category=discover");
+        const data = await response.json();
+        setProducts(data);
+        setStatus("success");
+      } catch (error) {
+        setStatus("error");
+      }
+    };
+
+    fetchProducts();
+  }, []);
+
+  const handleProductClick = async (productId) => {
+    try {
+      const response = await fetch(`/api/products/${productId}`);
+      const product = await response.json();
+      setSelectedProduct(product);
+      setSelectedColor(0);
+      setSelectedSize(`${product.name} - ${product.size}`);
+      setTimeout(() => {
+        document.getElementById("product-details")?.scrollIntoView({ behavior: "smooth" });
+      }, 100);
+    } catch (error) {
+      console.error("Error fetching product:", error);
+    }
+  };
+
+  const getColorHex = (color) => {
+    const colorMap = {
+      black: "#1a1a1a",
+      white: "#ffffff",
+      silver: "#c0c0c0",
+      red: "#d32f2f",
+      blue: "#1e3a8a",
+      green: "#2d5016",
+      gold: "#d4af37",
+      bronze: "#cd7f32",
+      navy: "#000080",
+      gray: "#808080",
+      grey: "#808080",
+      beige: "#f5f5dc",
+      champagne: "#f7e7ce",
+      emerald: "#50c878",
+      sapphire: "#0f52ba",
+      rose: "#ff007f",
+      copper: "#b87333",
+      titanium: "#878681",
+      charcoal: "#36454f",
+      cream: "#fffdd0",
+      tan: "#d2b48c",
+      brown: "#8b4513",
+      burgundy: "#800020",
+      crimson: "#dc143c"
+    };
+    return colorMap[color.toLowerCase()] || "#e6e2dd";
+  };
+
+  const filters = [
+    { id: "all", label: "All" },
+    { id: "trending", label: "Trending now" },
+    { id: "new", label: "New arrivals" },
+    { id: "bestsellers", label: "Best sellers" },
+  ];
+
+  return (
+    <div className="page">
+      <div className="section-header">
+        <h1 style={{ fontSize: "2.5rem", marginBottom: "1rem" }}>Discover</h1>
+      </div>
+
+      {/* Filter Section */}
+      <div className="filter-section" style={{ borderBottom: "1px solid #e6e2dd", paddingBottom: "1.5rem", marginBottom: "3rem" }}>
+        <div className="filter-tabs" style={{ display: "flex", gap: "2rem", overflowX: "auto", paddingBottom: "1rem" }}>
+          {filters.map((filter) => (
+            <button
+              key={filter.id}
+              onClick={() => setActiveFilter(filter.id)}
+              style={{
+                background: "none",
+                border: "none",
+                padding: "0.5rem 0",
+                cursor: "pointer",
+                fontSize: "0.875rem",
+                color: activeFilter === filter.id ? "#1a1a1a" : "#999",
+                borderBottom: activeFilter === filter.id ? "2px solid #1a1a1a" : "none",
+                fontWeight: activeFilter === filter.id ? "500" : "400",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {filter.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {status === "loading" && <p className="status">Loading products...</p>}
+      {status === "error" && (
+        <p className="status error">Unable to load products.</p>
+      )}
+
+      {/* Product Details Section */}
+      {selectedProduct && (
+        <div id="product-details" style={{ backgroundColor: "#fff", borderBottom: "1px solid #e6e2dd", marginBottom: "3rem" }}>
+          <div style={{ maxWidth: "1400px", margin: "0 auto", padding: "1.5rem 2rem 0.5rem", fontSize: "0.75rem", color: "#999" }}>
+            {selectedProduct.category.charAt(0).toUpperCase() + selectedProduct.category.slice(1)} &gt; Collection &gt; {selectedProduct.name}
+          </div>
+          <div style={{ maxWidth: "1400px", margin: "0 auto", display: "grid", gridTemplateColumns: "1fr 1fr", gap: "4rem", padding: "2rem" }}>
+            <div>
+              {selectedProduct.isNew && <div style={{ display: "inline-block", padding: "0.25rem 0.75rem", backgroundColor: "#f5f5f5", fontSize: "0.7rem", letterSpacing: "0.1em", marginBottom: "1rem", textTransform: "uppercase", fontWeight: "500" }}>New</div>}
+              <img src={selectedProduct.image} alt={selectedProduct.name} style={{ width: "100%", height: "auto", marginBottom: "1.5rem" }} />
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "0.75rem" }}>
+                <div style={{ aspectRatio: "1", background: "#f5f5f5" }} />
+                <div style={{ aspectRatio: "1", background: "#f5f5f5" }} />
+                <div style={{ aspectRatio: "1", background: "#f5f5f5" }} />
+              </div>
+            </div>
+            <div>
+              <p style={{ fontSize: "0.7rem", letterSpacing: "0.15em", textTransform: "uppercase", color: "#999", marginBottom: "0.5rem" }}>{selectedProduct.category}</p>
+              <h2 style={{ fontSize: "2rem", marginBottom: "1rem", fontWeight: "400", letterSpacing: "0.02em" }}>{selectedProduct.name}</h2>
+              <p style={{ fontSize: "0.95rem", lineHeight: "1.7", color: "#5f5f5f", marginBottom: "1rem" }}>{selectedProduct.description}</p>
+              <a href="#" onClick={(e) => e.preventDefault()} style={{ fontSize: "0.85rem", color: "#d32f2f", textDecoration: "underline", marginBottom: "1.5rem", display: "inline-block" }}>Read more +</a>
+              <div style={{ marginBottom: "1.5rem" }}>
+                <span style={{ fontSize: "0.85rem", fontWeight: "500" }}>Size guide</span>
+                <select value={selectedSize} onChange={(e) => setSelectedSize(e.target.value)} style={{ width: "100%", padding: "0.85rem 1rem", border: "1px solid #e0e0e0", fontSize: "0.9rem", cursor: "pointer", appearance: "none", backgroundImage: "url(\"data:image/svg+xml;charset=UTF-8,%3csvg width='14' height='8' viewBox='0 0 14 8' fill='none' xmlns='http://www.w3.org/2000/svg'%3e%3cpath d='M1 1L7 7L13 1' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3e%3c/svg%3e\")", backgroundRepeat: "no-repeat", backgroundPosition: "right 1rem center", paddingRight: "3rem", marginTop: "0.5rem" }}>
+                  <option>{selectedProduct.name} - {selectedProduct.size}</option>
+                </select>
+              </div>
+              <div style={{ marginBottom: "1.5rem" }}>
+                <div style={{ fontSize: "0.85rem", marginBottom: "0.75rem" }}>Colour: <span style={{ fontWeight: "500" }}>{selectedProduct.colors[selectedColor]}</span></div>
+                <div style={{ display: "flex", gap: "0.75rem" }}>
+                  {selectedProduct.colors.map((color, index) => (
+                    <button key={index} onClick={() => setSelectedColor(index)} style={{ width: "40px", height: "40px", border: selectedColor === index ? "2px solid #1a1a1a" : "1px solid #d0d0d0", borderRadius: "4px", cursor: "pointer", backgroundColor: getColorHex(color) }} title={color} />
+                  ))}
+                </div>
+              </div>
+              <button style={{ background: "none", border: "none", color: "#d32f2f", fontSize: "0.85rem", textDecoration: "underline", cursor: "pointer", padding: "0.5rem 0", marginBottom: "2rem" }}>♡ Add to Wishlist</button>
+              <div style={{ background: "#f9f9f9", padding: "1.25rem", borderRadius: "4px", marginBottom: "1.5rem" }}>
+                <div style={{ display: "grid", gap: "0.75rem", fontSize: "0.85rem" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between" }}>
+                    <span style={{ color: "#666" }}>Material:</span>
+                    <span style={{ fontWeight: "500" }}>{selectedProduct.material}</span>
+                  </div>
+                  <div style={{ display: "flex", justifyContent: "space-between" }}>
+                    <span style={{ color: "#666" }}>Size:</span>
+                    <span style={{ fontWeight: "500" }}>{selectedProduct.size}</span>
+                  </div>
+                  <div style={{ display: "flex", justifyContent: "space-between" }}>
+                    <span style={{ color: "#666" }}>Price:</span>
+                    <span style={{ fontWeight: "600", fontSize: "1.1rem" }}>${selectedProduct.price.toLocaleString()}</span>
+                  </div>
+                </div>
+              </div>
+              <button style={{ width: "100%", padding: "1rem", backgroundColor: "#1a1a1a", color: "white", border: "none", cursor: "pointer", fontSize: "0.85rem", letterSpacing: "0.15em", textTransform: "uppercase", fontWeight: "500" }}>Add to Cart</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="product-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "2rem" }}>
+        {products.filter(p => !selectedProduct || p.id !== selectedProduct.id).map((product) => (
+          <ProductCard key={product.id} product={product} onClick={handleProductClick} />
+        ))}
+      </div>
+    </div>
+  );
+};
+
+export default Discover;
