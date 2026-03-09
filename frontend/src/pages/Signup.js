@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 
 const passwordRegex =
   /^(?=.*[A-Z])(?=.*[a-z])(?=.*\d).{8,}$/;
+const API_BASE_URL = process.env.REACT_APP_API_URL || "";
 
 const Signup = () => {
   const navigate = useNavigate();
@@ -47,7 +48,7 @@ const Signup = () => {
     }
 
     try {
-      const res = await fetch("http://localhost:5001/api/signup", {
+      const res = await fetch(`${API_BASE_URL}/api/signup`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
