@@ -124,4 +124,5 @@ This project is for educational purposes only. It is a UI/UX clone and does not 
 ## Author
 
 **E-Commerce**
-- LinkedIn:
+
+
