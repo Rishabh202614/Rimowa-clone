@@ -121,8 +121,4 @@ Base URL: `http://localhost:5000/api`
 
 This project is for educational purposes only. It is a UI/UX clone and does not include any copyrighted assets or proprietary brand content.
 
-## Author
-
-**E-Commerce**
-
 
