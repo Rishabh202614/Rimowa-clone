@@ -12,7 +12,7 @@ const Customise = () => {
     const fetchProducts = async () => {
       setStatus("loading");
       try {
-        const response = await fetch("/api/products?category=customise");
+        const response = await fetch(`${process.env.REACT_APP_API_URL || ""}/api/products?category=customise`);
         const data = await response.json();
         setProducts(Array.isArray(data) ? data : data.data || []);
         setStatus("success");
@@ -26,7 +26,7 @@ const Customise = () => {
 
   const handleProductClick = async (productId) => {
     try {
-      const response = await fetch(`/api/products/${productId}`);
+      const response = await fetch(`${process.env.REACT_APP_API_URL || ""}/api/products/${productId}`);
       const product = await response.json();
       setSelectedProduct(product);
       setSelectedColor(0);

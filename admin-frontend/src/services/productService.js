@@ -15,6 +15,23 @@ export const createProduct = async (payload) => {
   return data.product;
 };
 
+const fileToDataUrl = (file) => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(reader.result);
+  reader.onerror = () => reject(new Error("Failed to read image file."));
+  reader.readAsDataURL(file);
+});
+
+export const uploadProductImage = async (file) => {
+  const imageData = await fileToDataUrl(file);
+  const { data } = await api.post("/api/admin/upload/image", {
+    imageData,
+    imageName: file.name,
+  });
+
+  return data.url;
+};
+
 export const updateProduct = async (id, payload) => {
   const { data } = await api.put(`/api/admin/products/${id}`, payload);
   return data.product;

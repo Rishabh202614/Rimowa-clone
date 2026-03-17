@@ -14,7 +14,7 @@ const New = () => {
   useEffect(() => {
     const fetchProducts = async () => {
       try {
-        const response = await fetch("/api/products?category=new");
+        const response = await fetch(`${process.env.REACT_APP_API_URL || ""}/api/products?category=new`);
         if (!response.ok) throw new Error("Failed to fetch");
         const data = await response.json();
         setProducts(Array.isArray(data) ? data : data.data || []);
@@ -30,7 +30,7 @@ const New = () => {
 
   const handleProductClick = async (productId) => {
     try {
-      const response = await fetch(`/api/products/${productId}`);
+      const response = await fetch(`${process.env.REACT_APP_API_URL || ""}/api/products/${productId}`);
       if (!response.ok) throw new Error("Not found");
       const data = await response.json();
       setSelectedProduct(data);

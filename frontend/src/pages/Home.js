@@ -40,7 +40,7 @@ const Home = () => {
     const fetchProducts = async () => {
       setStatus("loading");
       try {
-        const response = await fetch("/api/products?featured=true");
+        const response = await fetch(`${process.env.REACT_APP_API_URL || ""}/api/products?featured=true`);
         const data = await response.json();
         setProducts(Array.isArray(data) ? data : data.data || []);
         setStatus("success");

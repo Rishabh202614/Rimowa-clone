@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Alert, Box, Button, Card, CardContent, CircularProgress, FormControlLabel, Stack, Switch, TextField, Typography } from "@mui/material";
-import { getProductById, updateProduct } from "../services/productService";
+import { getProductById, updateProduct, uploadProductImage } from "../services/productService";
 
 const EditProduct = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const [form, setForm] = useState(null);
   const [error, setError] = useState("");
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
 
   useEffect(() => {
     getProductById(id)
@@ -40,6 +41,25 @@ const EditProduct = () => {
     }
   };
 
+  const handleImageUpload = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) {
+      return;
+    }
+
+    setError("");
+    setIsUploadingImage(true);
+    try {
+      const imageUrl = await uploadProductImage(file);
+      setForm((current) => ({ ...current, image: imageUrl }));
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || "Unable to upload image.");
+    } finally {
+      setIsUploadingImage(false);
+      event.target.value = "";
+    }
+  };
+
   if (!form) {
     return <CircularProgress />;
   }
@@ -58,6 +78,17 @@ const EditProduct = () => {
           <TextField label="Price" name="price" type="number" value={form.price || 0} onChange={handleChange} required />
           <TextField label="Description" name="description" value={form.description || ""} onChange={handleChange} multiline minRows={4} required />
           <TextField label="Image URL" name="image" value={form.image || ""} onChange={handleChange} required />
+          <Stack direction="row" spacing={2} alignItems="center">
+            <Button component="label" variant="outlined" disabled={isUploadingImage}>
+              {isUploadingImage ? "Uploading..." : "Upload to Cloudinary"}
+              <input hidden type="file" accept="image/*" onChange={handleImageUpload} />
+            </Button>
+            {form.image && (
+              <Typography variant="body2" color="text.secondary">
+                Image uploaded
+              </Typography>
+            )}
+          </Stack>
           <TextField label="Colors (comma separated)" name="colors" value={form.colors || ""} onChange={handleChange} />
           <TextField label="Material" name="material" value={form.material || ""} onChange={handleChange} />
           <TextField label="Size" name="size" value={form.size || ""} onChange={handleChange} />

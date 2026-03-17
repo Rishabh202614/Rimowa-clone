@@ -13,7 +13,7 @@ const Bags = () => {
     const fetchProducts = async () => {
       setStatus("loading");
       try {
-        const response = await fetch("/api/products?category=bags");
+        const response = await fetch(`${process.env.REACT_APP_API_URL || ""}/api/products?category=bags`);
         const data = await response.json();
         setProducts(Array.isArray(data) ? data : data.data || []);
         setStatus("success");
@@ -27,7 +27,7 @@ const Bags = () => {
 
   const handleProductClick = async (productId) => {
     try {
-      const response = await fetch(`/api/products/${productId}`);
+      const response = await fetch(`${process.env.REACT_APP_API_URL || ""}/api/products/${productId}`);
       if (!response.ok) throw new Error("Not found");
       const data = await response.json();
       setSelectedProduct(data);

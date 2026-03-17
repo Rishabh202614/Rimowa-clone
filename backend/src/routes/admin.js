@@ -15,6 +15,7 @@ const {
   getTopProducts,
   getTopCustomers,
 } = require("../controllers/analyticsController");
+const { uploadAdminImage } = require("../controllers/uploadController");
 const { protect, restrictTo } = require("../middleware/authMiddleware");
 const handleValidation = require("../middleware/validate");
 const { createOrUpdateProductValidator } = require("../validators/productValidators");
@@ -30,6 +31,7 @@ router.get("/products/:id", getProductById);
 router.post("/products", createOrUpdateProductValidator, handleValidation, createProduct);
 router.put("/products/:id", createOrUpdateProductValidator, handleValidation, updateProduct);
 router.delete("/products/:id", deleteProduct);
+router.post("/upload/image", uploadAdminImage);
 
 router.get("/orders", getAllOrders);
 router.patch(

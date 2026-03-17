@@ -342,7 +342,7 @@ const Navbar = () => {
 
     // Refresh cart count on every route change
     if (token) {
-      fetch("/api/cart", {
+      fetch(`${process.env.REACT_APP_API_URL || ""}/api/cart`, {
         headers: { Authorization: `Bearer ${token}` },
       })
         .then((r) => r.ok ? r.json() : null)
