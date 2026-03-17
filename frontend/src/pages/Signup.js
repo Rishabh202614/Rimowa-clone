@@ -1,14 +1,18 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { apiCall, setToken, setUser } from "../utils/api";
 
 const passwordRegex =
   /^(?=.*[A-Z])(?=.*[a-z])(?=.*\d).{8,}$/;
-const API_BASE_URL = process.env.REACT_APP_API_URL || "";
 
 const Signup = () => {
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [verificationToken, setVerificationToken] = useState("");
+  const [showVerificationPrompt, setShowVerificationPrompt] = useState(false);
 
   const [formData, setFormData] = useState({
     country: "",
@@ -33,41 +37,73 @@ const Signup = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setError("");
 
     // Validate password match
     if (formData.password !== formData.confirmPassword) {
-      alert("Passwords do not match");
+      setError("Passwords do not match");
       return;
     }
 
     if (!passwordRegex.test(formData.password)) {
-      alert(
+      setError(
         "The password must contain at least 8 characters including 1 number, 1 upper case letter and 1 lower case letter."
       );
       return;
     }
 
+    setLoading(true);
+
     try {
-      const res = await fetch(`${API_BASE_URL}/api/signup`, {
+      const { data } = await apiCall("/api/signup", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: formData.email,
           password: formData.password,
+          firstName: formData.firstName,
+          lastName: formData.lastName,
+          phone: formData.phone,
+          country: formData.country,
         }),
       });
 
-      const data = await res.json();
+      if (data.token && data.user) {
+        setToken(data.token);
+        setUser({
+          id: data.user.id,
+          email: data.user.email,
+          firstName: data.user.firstName,
+          lastName: data.user.lastName,
+          phone: data.user.phone,
+          country: data.user.country,
+          isEmailVerified: data.user.isEmailVerified,
+        });
 
-      if (res.ok) {
-        alert("Account created successfully!");
-        navigate("/");
-      } else {
-        alert(data.message || "Signup failed");
+        // Store verification token for dev mode
+        if (data.devEmailVerificationToken) {
+          setVerificationToken(data.devEmailVerificationToken);
+          setShowVerificationPrompt(true);
+        } else {
+          setShowVerificationPrompt(true);
+        }
       }
-    } catch (error) {
-      console.error(error);
-      alert("Server error");
+    } catch (err) {
+      console.error(err);
+      setError(err.message || "Signup failed");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyEmail = async () => {
+    try {
+      await apiCall(`/api/verify-email/${verificationToken}`, {
+        method: "GET",
+      });
+      setShowVerificationPrompt(false);
+      navigate("/profile");
+    } catch (err) {
+      setError("Verification failed: " + err.message);
     }
   };
 
@@ -90,6 +126,56 @@ const Signup = () => {
                 </Link>
               </p>
             </div>
+
+            {showVerificationPrompt && (
+              <div
+                style={{
+                  padding: "1.2rem",
+                  marginBottom: "1rem",
+                  backgroundColor: "#e8f5e9",
+                  color: "#2e7d32",
+                  borderRadius: "2px",
+                  fontSize: "0.9rem",
+                }}
+              >
+                <p>
+                  <strong>Verification email sent!</strong> Check your email and click the verification link, or use the button below to verify immediately.
+                </p>
+                {verificationToken && (
+                  <button
+                    type="button"
+                    onClick={handleVerifyEmail}
+                    style={{
+                      marginTop: "0.5rem",
+                      padding: "0.5rem 1rem",
+                      backgroundColor: "#2e7d32",
+                      color: "white",
+                      border: "none",
+                      borderRadius: "2px",
+                      cursor: "pointer",
+                      fontSize: "0.8rem",
+                    }}
+                  >
+                    Verify Now
+                  </button>
+                )}
+              </div>
+            )}
+
+            {error && (
+              <div
+                style={{
+                  padding: "0.8rem",
+                  marginBottom: "1rem",
+                  backgroundColor: "#fee",
+                  color: "#c33",
+                  borderRadius: "2px",
+                  fontSize: "0.85rem",
+                }}
+              >
+                {error}
+              </div>
+            )}
 
             <form className="auth-form auth-form-detailed" onSubmit={handleSubmit}>
               <div className="form-group">
@@ -251,8 +337,8 @@ const Signup = () => {
                 </label>
               </div>
 
-              <button className="auth-submit-button" type="submit">
-                CREATE ACCOUNT
+              <button className="auth-submit-button" type="submit" disabled={loading}>
+                {loading ? "CREATING ACCOUNT..." : "CREATE ACCOUNT"}
               </button>
 
               <p className="form-note">

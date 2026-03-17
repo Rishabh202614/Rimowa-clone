@@ -42,7 +42,7 @@ const Home = () => {
       try {
         const response = await fetch("/api/products?featured=true");
         const data = await response.json();
-        setProducts(data);
+        setProducts(Array.isArray(data) ? data : data.data || []);
         setStatus("success");
       } catch (error) {
         setStatus("error");
@@ -138,7 +138,7 @@ const Home = () => {
         )}
         <div className="product-grid">
           {products.map((product) => (
-            <ProductCard key={product.id} product={product} />
+            <ProductCard key={product.id || product._id || product.name} product={product} />
           ))}
         </div>
       </section>

@@ -1,6 +1,25 @@
 import React from "react";
 
-const Footer = () => {
+const Footer = ({ minimal = false }) => {
+  if (minimal) {
+    return (
+      <footer className="footer footer-minimal">
+        <div className="footer-inner">
+          <section className="footer-bottom">
+            <div>
+              <p className="footer-eyebrow">Region</p>
+              <p>Global / English</p>
+            </div>
+            <div className="footer-mark">LC</div>
+            <div>
+              <p>© 2026 LuxeCarry. All rights reserved.</p>
+            </div>
+          </section>
+        </div>
+      </footer>
+    );
+  }
+
   return (
     <footer className="footer">
       <div className="footer-inner">

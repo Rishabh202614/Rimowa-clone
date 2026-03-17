@@ -15,7 +15,7 @@ const Luggage = () => {
       try {
         const response = await fetch("/api/products?category=luggage");
         const data = await response.json();
-        setProducts(data);
+        setProducts(Array.isArray(data) ? data : data.data || []);
         setStatus("success");
       } catch (error) {
         setStatus("error");
@@ -125,7 +125,7 @@ const Luggage = () => {
         )}
         <div className="product-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "2rem", marginBottom: "4rem" }}>
           {products.slice(0, 3).filter(p => !selectedProduct || p.id !== selectedProduct.id).map((product) => (
-            <ProductCard key={product.id} product={product} onClick={handleProductClick} />
+            <ProductCard key={product.id || product._id || product.name} product={product} onClick={handleProductClick} />
           ))}
         </div>
       </div>
@@ -255,7 +255,7 @@ const Luggage = () => {
         <h2 style={{ fontSize: "2rem", marginBottom: "3rem", fontWeight: "300" }}>Your choice of three signature materials</h2>
         <div className="product-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "2rem" }}>
           {products.slice(3, 6).filter(p => !selectedProduct || p.id !== selectedProduct.id).map((product) => (
-            <ProductCard key={product.id} product={product} onClick={handleProductClick} />
+            <ProductCard key={product.id || product._id || product.name} product={product} onClick={handleProductClick} />
           ))}
         </div>
       </div>
@@ -265,7 +265,7 @@ const Luggage = () => {
         <h2 style={{ fontSize: "2rem", marginBottom: "3rem", fontWeight: "300", marginTop: "4rem" }}>All Luggage</h2>
         <div className="product-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "2rem" }}>
           {status !== "loading" && status !== "error" && products.filter(p => !selectedProduct || p.id !== selectedProduct.id).map((product) => (
-            <ProductCard key={product.id} product={product} onClick={handleProductClick} />
+            <ProductCard key={product.id || product._id || product.name} product={product} onClick={handleProductClick} />
           ))}
         </div>
       </div>

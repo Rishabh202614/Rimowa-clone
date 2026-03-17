@@ -1,5 +1,7 @@
+require("dotenv").config();
 const app = require("./app");
 const mongoose = require("mongoose");
+const seedProducts = require("./services/seedProducts");
 
 const PORT = process.env.PORT || 5001;
 const MONGODB_URI = process.env.MONGODB_URI || "mongodb://localhost:27017/rimowa-clone";
@@ -7,8 +9,9 @@ const MONGODB_URI = process.env.MONGODB_URI || "mongodb://localhost:27017/rimowa
 // Connect to MongoDB (optional - server runs even if connection fails)
 mongoose
   .connect(MONGODB_URI)
-  .then(() => {
+  .then(async () => {
     console.log("MongoDB connected");
+    await seedProducts();
   })
   .catch((err) => {
     console.warn("MongoDB unavailable (running in mock mode):", err.message);

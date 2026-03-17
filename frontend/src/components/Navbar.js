@@ -1,7 +1,40 @@
 import React, { useEffect, useState } from "react";
-import { NavLink, useLocation } from "react-router-dom";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
+import { getToken } from "../utils/api";
 
 const navMenuData = {
+  products: {
+    title: "ALL PRODUCTS",
+    categories: [
+      {
+        title: "SHOP",
+        links: [
+          { label: "All products", href: "/products" },
+          { label: "New arrivals", href: "/products?category=new" },
+          { label: "Luggage", href: "/luggage" },
+          { label: "Bags", href: "/bags" },
+          { label: "Accessories", href: "/accessories" },
+        ],
+      },
+    ],
+    featured: [
+      {
+        title: "Latest Collection",
+        subtitle: "Explore all new travel essentials",
+        image: "https://images.unsplash.com/photo-1585399781471-4e28fac1df53?w=600&h=600&fit=crop",
+      },
+      {
+        title: "Iconic Aluminum",
+        subtitle: "Durability with timeless design",
+        image: "https://images.unsplash.com/photo-1569763677153-ff0b50d3c37d?w=600&h=600&fit=crop",
+      },
+      {
+        title: "Everyday Mobility",
+        subtitle: "From airport to office",
+        image: "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=600&h=600&fit=crop",
+      },
+    ],
+  },
   new: {
     title: "NEW",
     categories: [
@@ -291,19 +324,53 @@ const fallbackMenuImage =
   "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 600'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='%23e9e7e3'/><stop offset='100%' stop-color='%23d7d2cb'/></linearGradient></defs><rect width='600' height='600' fill='url(%23g)'/><text x='50%' y='52%' text-anchor='middle' font-family='Arial' font-size='28' fill='%238a8277' letter-spacing='3'>ADRASTI</text></svg>";
 
 const Navbar = () => {
+  const navigate = useNavigate();
   const [isScrolled, setIsScrolled] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [cartCount, setCartCount] = useState(0);
   const location = useLocation();
 
-  const isAuthPage = location.pathname === "/login" || location.pathname === "/signup" || location.pathname === "/profile";
+  const isAuthPage = location.pathname === "/login" || location.pathname === "/signup" || location.pathname === "/profile" || location.pathname === "/forgot-password" || location.pathname.startsWith("/reset-password/");
+  const isProductDetailsPage = location.pathname.startsWith("/products/");
+  const isCheckoutFlowPage = location.pathname === "/cart" || location.pathname === "/checkout";
   
   useEffect(() => {
     // Check if user is logged in
-    const userData = localStorage.getItem("user");
-    setIsLoggedIn(!!userData);
+    const token = getToken();
+    setIsLoggedIn(!!token);
+
+    // Refresh cart count on every route change
+    if (token) {
+      fetch("/api/cart", {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+        .then((r) => r.ok ? r.json() : null)
+        .then((json) => {
+          if (json?.cart?.items) {
+            setCartCount(json.cart.items.reduce((s, i) => s + i.quantity, 0));
+          } else {
+            setCartCount(0);
+          }
+        })
+        .catch(() => setCartCount(0));
+    } else {
+      setCartCount(0);
+    }
   }, [location.pathname]);
-  const isCategoryPage = ["/new", "/luggage", "/bags", "/accessories", "/specialties", "/customise", "/services", "/discover"].includes(location.pathname);
+  const isCategoryPage = [
+    "/products",
+    "/new",
+    "/luggage",
+    "/bags",
+    "/accessories",
+    "/specialties",
+    "/customise",
+    "/services",
+    "/discover",
+    "/cart",
+    "/checkout",
+  ].includes(location.pathname);
   const isNewPage = location.pathname === "/new";
 
   useEffect(() => {
@@ -322,6 +389,7 @@ const Navbar = () => {
   }, []);
 
   const navItems = [
+    { key: "products", label: "ALL PRODUCTS", path: "/products" },
     { key: "new", label: "NEW", path: "/new" },
     { key: "luggage", label: "LUGGAGE", path: "/luggage" },
     { key: "bags", label: "BAGS", path: "/bags" },
@@ -333,7 +401,7 @@ const Navbar = () => {
   ];
 
   return (
-    <header className={`navbar ${isScrolled ? "is-scrolled" : ""} ${isAuthPage ? "navbar-simple" : ""} ${isNewPage ? "navbar-transparent" : ""}`}>
+    <header className={`navbar ${isScrolled ? "is-scrolled" : ""} ${isAuthPage || isProductDetailsPage || isCheckoutFlowPage ? "navbar-simple" : ""} ${isNewPage ? "navbar-transparent" : ""}`}>
       <div className="navbar-sections">
         <div className="top-bar">
           <div className="top-bar-inner">
@@ -355,6 +423,17 @@ const Navbar = () => {
             <NavLink to="/products" className="icon-link" aria-label="Wishlist">
               <span>♡</span>
             </NavLink>
+            <NavLink to="/cart" className="icon-link cart-icon-link" aria-label="Shopping cart">
+              <span style={{ position: "relative", display: "inline-block" }}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{ display: "block" }}>
+                  <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
+                  <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+                </svg>
+                {cartCount > 0 && (
+                  <span className="cart-badge">{cartCount > 9 ? "9+" : cartCount}</span>
+                )}
+              </span>
+            </NavLink>
           </div>
         </div>
         <div className="nav-sub">
@@ -368,6 +447,11 @@ const Navbar = () => {
               >
                 <NavLink 
                   to={item.path}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigate(item.path);
+                    setActiveDropdown(null);
+                  }}
                   style={{ 
                     position: "relative",
                     paddingBottom: "0.5rem",
@@ -404,11 +488,15 @@ const Navbar = () => {
                           <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
                             {category.links.map((link, i) => (
                               <li key={i} style={{ marginBottom: "1rem" }}>
-                                <a href={link.href} style={{ color: "#1a1a1a", textDecoration: "none", fontSize: "0.8rem", lineHeight: "1.5", fontWeight: "400", transition: "color 0.2s" }} 
-                                   onMouseEnter={(e) => e.target.style.color = "#999"}
-                                   onMouseLeave={(e) => e.target.style.color = "#1a1a1a"}>
+                                <NavLink
+                                  to={link.href}
+                                  style={{ color: "#1a1a1a", textDecoration: "none", fontSize: "0.8rem", lineHeight: "1.5", fontWeight: "400", transition: "color 0.2s" }}
+                                  onClick={() => setActiveDropdown(null)}
+                                  onMouseEnter={(e) => e.target.style.color = "#999"}
+                                  onMouseLeave={(e) => e.target.style.color = "#1a1a1a"}
+                                >
                                   {link.label}
-                                </a>
+                                </NavLink>
                               </li>
                             ))}
                           </ul>
@@ -418,9 +506,14 @@ const Navbar = () => {
                       {/* Featured Products Section */}
                       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "1.6rem" }}>
                         {navMenuData[item.key]?.featured?.map((product, i) => (
-                          <div key={i} style={{ cursor: "pointer", transition: "transform 0.2s" }}
-                               onMouseEnter={(e) => e.currentTarget.style.transform = "translateY(-4px)"}
-                               onMouseLeave={(e) => e.currentTarget.style.transform = "translateY(0)"}>
+                          <NavLink
+                            key={i}
+                            to={product.href || item.path}
+                            onClick={() => setActiveDropdown(null)}
+                            style={{ cursor: "pointer", transition: "transform 0.2s", textDecoration: "none", color: "inherit", display: "block" }}
+                            onMouseEnter={(e) => e.currentTarget.style.transform = "translateY(-4px)"}
+                            onMouseLeave={(e) => e.currentTarget.style.transform = "translateY(0)"}
+                          >
                             <div style={{ 
                               aspectRatio: "1", 
                               backgroundColor: "#f5f5f5", 
@@ -440,7 +533,7 @@ const Navbar = () => {
                             </div>
                             <h4 style={{ fontSize: "0.85rem", margin: "0.8rem 0 0.4rem", fontWeight: "500", color: "#1a1a1a", lineHeight: "1.3" }}>{product.title}</h4>
                             <p style={{ fontSize: "0.75rem", color: "#999", margin: 0, fontWeight: "400" }}>{product.subtitle}</p>
-                          </div>
+                          </NavLink>
                         ))}
                       </div>
                     </div>
@@ -451,7 +544,7 @@ const Navbar = () => {
           </nav>
         </div>
       </div>
-      {!isAuthPage && !isCategoryPage && (
+      {!isAuthPage && !isCategoryPage && !isProductDetailsPage && (
         <section className="hero reveal-main">
           <div className="hero-inner">
             <div className="hero-content">

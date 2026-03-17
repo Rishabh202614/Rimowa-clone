@@ -1,13 +1,12 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-
-const passwordRegex =
-  /^(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
-const API_BASE_URL = process.env.REACT_APP_API_URL || "";
+import { apiCall, setToken, setUser } from "../utils/api";
 
 const Login = () => {
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
   const [formData, setFormData] = useState({
     email: "",
@@ -24,38 +23,41 @@ const Login = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    // ✅ PASSWORD VALIDATION (correct place)
-    if (!passwordRegex.test(formData.password)) {
-      alert(
-        "Password must contain at least 1 capital letter, 1 number, 1 special character, and be 8 characters long"
-      );
-      return;
-    }
+    setLoading(true);
+    setError("");
 
     try {
-      const res = await fetch(`${API_BASE_URL}/api/login`, {
+      const { data } = await apiCall("/api/login", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),
       });
 
-      const data = await res.json();
+      const { token, user } = data;
 
-      if (res.ok) {
-        // Store user info in localStorage
-        localStorage.setItem("user", JSON.stringify({
-          email: formData.email,
-          firstName: data.user?.firstName || "User",
-          lastName: data.user?.lastName || "",
-          phone: data.user?.phone || "",
-        }));
+      if (token && user) {
+        setToken(token);
+        setUser({
+          id: user.id,
+          email: user.email,
+          firstName: user.firstName || "",
+          lastName: user.lastName || "",
+          phone: user.phone || "",
+          country: user.country || "",
+          isEmailVerified: user.isEmailVerified,
+        });
         navigate("/profile");
       } else {
-        alert(data.message || "Invalid credentials");
+        setError("Login failed: missing token or user data");
       }
-    } catch (error) {
-      console.error(error);
-      alert("Server error");
+    } catch (err) {
+      console.error(err);
+      if (err.status === 403) {
+        setError("Please verify your email before logging in");
+      } else {
+        setError(err.message || "Login failed");
+      }
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -76,6 +78,21 @@ const Login = () => {
                 your existing details for a faster checkout.
               </p>
             </div>
+
+            {error && (
+              <div
+                style={{
+                  padding: "0.8rem",
+                  marginBottom: "1rem",
+                  backgroundColor: "#fee",
+                  color: "#c33",
+                  borderRadius: "2px",
+                  fontSize: "0.85rem",
+                }}
+              >
+                {error}
+              </div>
+            )}
 
             <form className="auth-form" onSubmit={handleSubmit}>
               <div className="form-group">
@@ -107,13 +124,13 @@ const Login = () => {
                     {showPassword ? "👁️" : "👁️"}
                   </button>
                 </div>
-                <Link to="#" className="forgot-password-link">
+                <Link to="/forgot-password" className="forgot-password-link">
                   Forgot your password?
                 </Link>
               </div>
 
-              <button className="auth-submit-button" type="submit">
-                SIGN IN
+              <button className="auth-submit-button" type="submit" disabled={loading}>
+                {loading ? "SIGNING IN..." : "SIGN IN"}
               </button>
             </form>
 

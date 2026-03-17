@@ -9,13 +9,15 @@ const New = () => {
   const [selectedColor, setSelectedColor] = useState(0);
   const [selectedSize, setSelectedSize] = useState("");
 
+  const getProductId = (product) => product?.id || product?._id;
+
   useEffect(() => {
     const fetchProducts = async () => {
       try {
         const response = await fetch("/api/products?category=new");
         if (!response.ok) throw new Error("Failed to fetch");
         const data = await response.json();
-        setProducts(data);
+        setProducts(Array.isArray(data) ? data : data.data || []);
         setStatus("success");
       } catch (error) {
         console.error("Error:", error);
@@ -76,23 +78,6 @@ const New = () => {
     };
     return colorMap[colorName] || "#cccccc";
   };
-
-  useEffect(() => {
-    const fetchProducts = async () => {
-      try {
-        const response = await fetch("/api/products?category=new");
-        if (!response.ok) throw new Error("Failed to fetch");
-        const data = await response.json();
-        setProducts(data);
-        setStatus("success");
-      } catch (error) {
-        console.error("Error:", error);
-        setStatus("error");
-      }
-    };
-
-    fetchProducts();
-  }, []);
 
   return (
     <div className="new-page">
@@ -311,9 +296,9 @@ const New = () => {
         
         {status === "success" && products.length > 0 ? (
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: "2rem" }}>
-            {products.filter(p => !selectedProduct || p.id !== selectedProduct.id).map((product) => (
+            {products.filter((p) => !selectedProduct || getProductId(p) !== getProductId(selectedProduct)).map((product) => (
               <ProductCard 
-                key={product.id} 
+                key={product.id || product._id || product.name} 
                 product={product} 
                 onClick={handleProductClick}
               />

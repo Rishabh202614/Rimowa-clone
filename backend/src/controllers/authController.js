@@ -1,101 +1,185 @@
-const User = require("../models/User");
+const crypto = require("crypto");
 const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
+const User = require("../models/User");
+const asyncHandler = require("../utils/asyncHandler");
+const AppError = require("../utils/AppError");
 
-const passwordRegex =
-  /^(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
+const signToken = (userId) =>
+  jwt.sign({ id: userId }, process.env.JWT_SECRET || "change-me", {
+    expiresIn: process.env.JWT_EXPIRES_IN || "7d",
+  });
 
-exports.signup = async (req, res) => {
-  try {
-    const { email, password } = req.body;
+const buildAuthPayload = (user, token) => ({
+  token,
+  user: {
+    id: user._id,
+    email: user.email,
+    firstName: user.firstName,
+    lastName: user.lastName,
+    phone: user.phone,
+    country: user.country,
+    role: user.role,
+    isActive: user.isActive,
+    isEmailVerified: user.isEmailVerified,
+  },
+});
 
-    // 1. Validate input
-    if (!email || !password) {
-      return res.status(400).json({
-        message: "Email and password are required",
-      });
-    }
+const createToken = () => crypto.randomBytes(32).toString("hex");
 
-    // 2. Validate password format
-    if (!passwordRegex.test(password)) {
-      return res.status(400).json({
-        message:
-          "Password must contain at least 1 capital letter, 1 number, 1 special character, and be 8 characters long",
-      });
-    }
+const signup = asyncHandler(async (req, res) => {
+  const { email, password, firstName, lastName, phone, country } = req.body;
 
-    // 3. Check if user already exists
-    const existingUser = await User.findOne({ email });
-    if (existingUser) {
-      return res.status(400).json({ message: "User already exists" });
-    }
+  const existingUser = await User.findOne({ email: email.toLowerCase() });
+  if (existingUser) {
+    throw new AppError("User already exists", 400);
+  }
 
-    // 4. Hash password
-    const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash(password, salt);
+  const hashedPassword = await bcrypt.hash(password, 10);
+  const verificationToken = createToken();
 
-    // 5. Create user
-    const user = new User({
-      email,
-      password: hashedPassword,
-    });
+  const user = await User.create({
+    email,
+    password: hashedPassword,
+    firstName: firstName || "",
+    lastName: lastName || "",
+    phone: phone || "",
+    country: country || "",
+    isEmailVerified: false,
+    emailVerificationToken: verificationToken,
+    emailVerificationTokenExpiresAt: Date.now() + 24 * 60 * 60 * 1000,
+  });
 
+  const token = signToken(user._id);
+  const response = {
+    message: "User created. Verify your email to fully activate your account.",
+    ...buildAuthPayload(user, token),
+  };
+
+  if (process.env.NODE_ENV !== "production") {
+    response.devEmailVerificationToken = verificationToken;
+  }
+
+  res.status(201).json(response);
+});
+
+const login = asyncHandler(async (req, res) => {
+  const { email, password } = req.body;
+
+  const user = await User.findOne({ email: email.toLowerCase() });
+  if (!user) {
+    throw new AppError("Invalid credentials", 401);
+  }
+
+  const isMatch = await bcrypt.compare(password, user.password);
+  if (!isMatch) {
+    throw new AppError("Invalid credentials", 401);
+  }
+
+  if (!user.isActive) {
+    throw new AppError("This account has been deactivated", 403);
+  }
+
+  if (!user.isEmailVerified) {
+    throw new AppError("Please verify your email before logging in", 403);
+  }
+
+  const token = signToken(user._id);
+  res.status(200).json({ message: "Login successful", ...buildAuthPayload(user, token) });
+});
+
+const verifyEmail = asyncHandler(async (req, res) => {
+  const { token } = req.params;
+
+  const user = await User.findOne({
+    emailVerificationToken: token,
+    emailVerificationTokenExpiresAt: { $gt: Date.now() },
+  });
+
+  if (!user) {
+    throw new AppError("Invalid or expired verification token", 400);
+  }
+
+  user.isEmailVerified = true;
+  user.emailVerificationToken = null;
+  user.emailVerificationTokenExpiresAt = null;
+  await user.save();
+
+  res.json({ message: "Email verified successfully" });
+});
+
+const resendVerificationEmail = asyncHandler(async (req, res) => {
+  const { email } = req.body;
+
+  const user = await User.findOne({ email: email.toLowerCase() });
+  if (!user) {
+    throw new AppError("User not found", 404);
+  }
+
+  if (user.isEmailVerified) {
+    throw new AppError("Email already verified", 400);
+  }
+
+  const verificationToken = createToken();
+  user.emailVerificationToken = verificationToken;
+  user.emailVerificationTokenExpiresAt = Date.now() + 24 * 60 * 60 * 1000;
+  await user.save();
+
+  const response = { message: "Verification email token regenerated" };
+  if (process.env.NODE_ENV !== "production") {
+    response.devEmailVerificationToken = verificationToken;
+  }
+
+  res.json(response);
+});
+
+const forgotPassword = asyncHandler(async (req, res) => {
+  const { email } = req.body;
+  const user = await User.findOne({ email: email.toLowerCase() });
+
+  if (user) {
+    const resetToken = createToken();
+    user.passwordResetToken = resetToken;
+    user.passwordResetTokenExpiresAt = Date.now() + 60 * 60 * 1000;
     await user.save();
 
-    // 6. Success
-    res.status(201).json({
-      message: "User created successfully",
-      user: {
-        id: user._id,
-        email: user.email,
-      },
-    });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Server error" });
+    const payload = { message: "Password reset token created" };
+    if (process.env.NODE_ENV !== "production") {
+      payload.devPasswordResetToken = resetToken;
+    }
+
+    return res.json(payload);
   }
-};
 
-exports.login = async (req, res) => {
-  try {
-    const { email, password } = req.body;
+  return res.json({ message: "If the account exists, a reset token has been generated" });
+});
 
-    // 1. Empty check
-    if (!email || !password) {
-      return res.status(400).json({
-        message: "Email and password are required",
-      });
-    }
+const resetPassword = asyncHandler(async (req, res) => {
+  const { token } = req.params;
+  const { password } = req.body;
 
-    // 2. Password validation
-    if (!passwordRegex.test(password)) {
-      return res.status(400).json({
-        message:
-          "Password must contain at least 1 capital letter, 1 number, 1 special character, and be 8 characters long",
-      });
-    }
+  const user = await User.findOne({
+    passwordResetToken: token,
+    passwordResetTokenExpiresAt: { $gt: Date.now() },
+  });
 
-    // 3. Find user
-    const user = await User.findOne({ email });
-    if (!user) {
-      return res.status(401).json({ message: "Invalid credentials" });
-    }
-
-    // 4. Compare password
-    const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) {
-      return res.status(401).json({ message: "Invalid credentials" });
-    }
-
-    // 5. Success
-    res.status(200).json({
-      message: "Login successful",
-      user: {
-        id: user._id,
-        email: user.email,
-      },
-    });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Server error" });
+  if (!user) {
+    throw new AppError("Invalid or expired password reset token", 400);
   }
+
+  user.password = await bcrypt.hash(password, 10);
+  user.passwordResetToken = null;
+  user.passwordResetTokenExpiresAt = null;
+  await user.save();
+
+  res.json({ message: "Password reset successful" });
+});
+
+module.exports = {
+  signup,
+  login,
+  verifyEmail,
+  resendVerificationEmail,
+  forgotPassword,
+  resetPassword,
 };

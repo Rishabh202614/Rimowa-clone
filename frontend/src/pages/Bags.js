@@ -15,7 +15,7 @@ const Bags = () => {
       try {
         const response = await fetch("/api/products?category=bags");
         const data = await response.json();
-        setProducts(data);
+        setProducts(Array.isArray(data) ? data : data.data || []);
         setStatus("success");
       } catch (error) {
         setStatus("error");
@@ -208,7 +208,7 @@ const Bags = () => {
 
       <div className="product-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: "2rem" }}>
         {products.filter(p => !selectedProduct || p.id !== selectedProduct.id).map((product) => (
-          <ProductCard key={product.id} product={product} onClick={handleProductClick} />
+          <ProductCard key={product.id || product._id || product.name} product={product} onClick={handleProductClick} />
         ))}
       </div>
     </div>
